@@ -1,0 +1,149 @@
+// FarmConnect - Prisma Schema
+// Stack: Next.js 14 + Supabase (PostgreSQL) + Prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────
+// USER (Farmer)
+// ─────────────────────────────────────────
+model User {
+  id          String   @id @default(uuid())
+  phone       String   @unique
+  name        String?
+  village     String?
+  district    String?
+  createdAt   DateTime @default(now())
+
+  bookings    Booking[]
+  reviews     Review[]
+}
+
+// ─────────────────────────────────────────
+// SERVICE PROVIDER
+// ─────────────────────────────────────────
+model Provider {
+  id          String        @id @default(uuid())
+  phone       String        @unique
+  name        String
+  village     String
+  district    String
+  latitude    Float?
+  longitude   Float?
+  isVerified  Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  machinery   Machinery[]
+  sprayingServices SprayingService[]
+  bookings    Booking[]
+  reviews     Review[]
+}
+
+// ─────────────────────────────────────────
+// MACHINERY
+// ─────────────────────────────────────────
+enum MachineryType {
+  TRACTOR
+  TILLER
+  HARVESTER
+}
+
+model Machinery {
+  id            String        @id @default(uuid())
+  providerId    String
+  provider      Provider      @relation(fields: [providerId], references: [id])
+  type          MachineryType
+  name          String        // e.g. "Mahindra 575 DI Tractor"
+  description   String?
+  pricePerDay   Float         // in INR
+  imageUrl      String?
+  isAvailable   Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+
+  bookings      Booking[]
+}
+
+// ─────────────────────────────────────────
+// SPRAYING SERVICE
+// ─────────────────────────────────────────
+model SprayingService {
+  id              String   @id @default(uuid())
+  providerId      String
+  provider        Provider @relation(fields: [providerId], references: [id])
+  name            String   // operator name / service name
+  pricePerAcre    Float    // in INR
+  supportedCrops  String[] // e.g. ["rice", "cotton", "sugarcane"]
+  description     String?
+  isAvailable     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  bookings        Booking[]
+}
+
+// ─────────────────────────────────────────
+// BOOKING
+// ─────────────────────────────────────────
+enum ServiceType {
+  MACHINERY
+  SPRAYING
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Booking {
+  id                String        @id @default(uuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id])
+  providerId        String
+  provider          Provider      @relation(fields: [providerId], references: [id])
+  serviceType       ServiceType
+
+  // For machinery bookings
+  machineryId       String?
+  machinery         Machinery?    @relation(fields: [machineryId], references: [id])
+  bookingDate       DateTime?     // date farmer wants the machine
+
+  // For spraying bookings
+  sprayingServiceId String?
+  sprayingService   SprayingService? @relation(fields: [sprayingServiceId], references: [id])
+  cropType          String?       // e.g. "Rice", "Cotton"
+  areaInAcres       Float?        // area to spray
+
+  // Common fields
+  status            BookingStatus @default(PENDING)
+  totalPrice        Float?
+  farmerNotes       String?
+  scheduledDate     DateTime
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  review            Review?
+}
+
+// ─────────────────────────────────────────
+// REVIEW
+// ─────────────────────────────────────────
+model Review {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  providerId  String
+  provider    Provider @relation(fields: [providerId], references: [id])
+  rating      Int      // 1 to 5
+  comment     String?
+  createdAt   DateTime @default(now())
+}
